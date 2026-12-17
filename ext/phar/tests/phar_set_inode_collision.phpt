@@ -29,7 +29,15 @@ $spec = [
     1 => ['pipe', 'w'],
     2 => ['pipe', 'w'],
 ];
-$proc = proc_open([PHP_BINARY, '-n', '-r', $code, '--', $fname], $spec, $pipes);
+/* -n also drops the extension= directives, so load phar again when it is
+ * built as a shared module. */
+$cmd = [PHP_BINARY, '-n'];
+$extDir = ini_get('extension_dir');
+$prefix = PHP_OS_FAMILY === 'Windows' ? 'php_' : '';
+if (file_exists("$extDir/{$prefix}phar." . PHP_SHLIB_SUFFIX)) {
+    array_push($cmd, '-d', 'extension_dir=' . $extDir, '-d', 'extension=phar');
+}
+$proc = proc_open([...$cmd, '-r', $code, '--', $fname], $spec, $pipes);
 fclose($pipes[0]);
 $stdout = stream_get_contents($pipes[1]);
 $stderr = stream_get_contents($pipes[2]);
