@@ -13,7 +13,18 @@ soap
 
 include __DIR__ . "/../../../sapi/cli/tests/php_cli_server.inc";
 
-$args = ["-d", "extension_dir=" . ini_get("extension_dir"), "-d", "extension=" . (substr(PHP_OS, 0, 3) == "WIN" ? "php_" : "") . "soap." . PHP_SHLIB_SUFFIX];
+$extDir = ini_get("extension_dir");
+$prefix = substr(PHP_OS, 0, 3) == "WIN" ? "php_" : "";
+$args = ["-d", "extension_dir=" . $extDir];
+/* The server runs with -n. soap.so references session symbols, so a shared
+ * session has to be loaded first, or soap.so fails to load where symbols are
+ * bound at load time (e.g. musl). */
+if (extension_loaded("session") && file_exists("$extDir/{$prefix}session." . PHP_SHLIB_SUFFIX)) {
+  $args[] = "-d";
+  $args[] = "extension=session";
+}
+$args[] = "-d";
+$args[] = "extension={$prefix}soap." . PHP_SHLIB_SUFFIX;
 if (php_ini_loaded_file()) {
   // Necessary such that it works from a development directory in which case extension_dir might not be the real extension dir
   $args[] = "-c";
