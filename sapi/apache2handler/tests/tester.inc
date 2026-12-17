@@ -205,12 +205,33 @@ class Tester
 
         foreach (['/libs/libphp.so', '/.libs/libphp.so'] as $relativePath) {
             $modulePath = self::getBuildDir() . $relativePath;
-            if (is_file($modulePath)) {
+            if (is_file($modulePath) && self::isApacheModule($modulePath)) {
                 return $modulePath;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Check that the library is the Apache module. The embed SAPI is built to
+     * the same libs/libphp.so path, but cannot be loaded by httpd.
+     *
+     * @param string $path
+     *
+     * @return bool
+     */
+    static private function isApacheModule(string $path): bool
+    {
+        static $results = [];
+
+        if ( ! isset($results[$path])) {
+            $symbols = shell_exec('nm -D --defined-only ' . escapeshellarg($path) . ' 2>/dev/null');
+            // Without nm the library cannot be checked, so let httpd report it
+            $results[$path] = ! is_string($symbols) || $symbols === '' || preg_match('/ php_module$/m', $symbols) === 1;
+        }
+
+        return $results[$path];
     }
 
     /**
